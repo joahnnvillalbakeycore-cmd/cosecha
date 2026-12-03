@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>La Urna del Capitolio — Los Juegos de KeyCore</title>
+    <style>
+        :root {
+            --bg-dark: #0B0F19;
+            --card-bg: #111827;
+            --header-bg: #1F2937;
+            --gold: #D4AF37;
+            --gold-light: #FDE68A;
+            --gold-dark: #9A7B1C;
+            --purple-arena: #2A0845;
+            --purple-glow: #4C1D95;
+            --text-main: #F8FAFC;
+            --text-muted: #9CA3AF;
+            --danger: #EF4444;
+            --success: #10B981;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            min-height: 100vh;
+            background:
+                radial-gradient(circle at 50% 0%, rgba(212, 175, 55, 0.16) 0%, transparent 45%),
+                radial-gradient(circle at 50% 100%, rgba(124, 58, 237, 0.16) 0%, transparent 50%),
+                var(--bg-dark);
+            color: var(--text-main);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 20px 12px 36px;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 600px;
+            background-color: var(--card-bg);
+            border: 2px solid var(--gold);
+            border-radius: 16px;
+            overflow: hidden;
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65), 0 0 32px rgba(212, 175, 55, 0.12);
+        }
+
+        .header {
+            padding: 24px 20px 20px;
+            text-align: center;
+            background: linear-gradient(180deg, #1F2937 0%, #151C28 100%);
+            border-bottom: 1px solid #374151;
+        }
+
+        .logo {
+            max-width: 112px;
+            height: auto;
+            margin-bottom: 10px;
+        }
+
+        .eyebrow {
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--gold);
+            letter-spacing: 3px;
+            text-transform: uppercase;
+            margin-bottom: 6px;
+        }
+
+        h1 {
+            font-size: clamp(20px, 4.8vw, 26px);
+            font-weight: 900;
+            letter-spacing: 0.5px;
+            color: #FFFFFF;
+        }
+
+        .main {
+            padding: 22px 20px 24px;
+            text-align: center;
+        }
+
+        .instructions {
+            font-size: 14px;
+            color: #D1D5DB;
+            line-height: 1.55;
+            margin-bottom: 16px;
+        }
+
+        .instructions strong {
+            color: var(--gold-light);
+        }
+
+        .hud {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            flex-wrap: wrap;
+            background: rgba(11, 15, 25, 0.75);
+            border: 1px solid rgba(212, 175, 55, 0.35);
+            border-radius: 10px;
+            padding: 10px 14px;
+            margin-bottom: 16px;
+        }
+
+        .attempts-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 14px;
+            font-weight: 700;
+            color: #FFFFFF;
+        }
+
+        .dots {
+            display: inline-flex;
+            gap: 6px;
+        }
+
+        .dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: var(--gold);
+            box-shadow: 0 0 8px rgba(212, 175, 55, 0.75);
+            transition: transform 0.25s ease, background 0.25s ease, box-shadow 0.25s ease;
+        }
+
+        .dot.used {
+            background: #374151;
+            box-shadow: none;
+            transform: scale(0.82);
+        }
+
+        .rule-hint {
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+
+        .board-wrap {
+            background: linear-gradient(145deg, #2A0845 0%, #1B062E 100%);
+            border: 2px solid var(--gold);
+            border-radius: 14px;
+            padding: 12px;
+            box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.6);
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+        }
+
+        .cell {
+            position: relative;
+            aspect-ratio: 1 / 1;
+            border-radius: 10px;
+            border: 2px solid rgba(255, 255, 255, 0.65);
+            background: #1E293B;
+            overflow: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+            transition: transform 0.2s ease, border-color 0.25s ease, opacity 0.25s ease, box-shadow 0.25s ease;
+        }
+
+        .cell.active-pick {
+            border-color: var(--gold);
+            box-shadow: 0 0 14px rgba(212, 175, 55, 0.4);
+        }
+
+        .cell.locked {
+            opacity: 0.45;
+            filter: grayscale(0.5);
+            pointer-events: none;
+        }
+
+        .cell.revealed {
+            border-color: var(--gold);
+            background: radial-gradient(circle at center, #26334A 0%, #111827 100%);
+        }
+
+        .cell.revealed.is-win {
+            border-color: #34D399;
+            background: radial-gradient(circle at center, rgba(16, 185, 129, 0.28) 0%, #0F172A 100%);
+            box-shadow: 0 0 18px rgba(16, 185, 129, 0.4);
+        }
+
+        .cell-under {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            padding: 6px;
+            pointer-events: none;
+        }
+
+        .cell-emoji {
+            font-size: clamp(28px, 7vw, 38px);
+            line-height: 1;
+        }
+
+        .cell-label {
+            font-size: 10px;
+            font-weight: 800;
+            letter-spacing: 0.8px;
+            text-transform: uppercase;
+            color: var(--gold-light);
+        }
+
+        .cell.revealed.is-win .cell-label {
+            color: #6EE7B7;
+        }
+
+        canvas.scratch-layer {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            cursor: grab;
+            touch-action: none;
+            transition: opacity 0.35s ease;
+        }
+
+        canvas.scratch-layer:active {
+            cursor: grabbing;
+        }
+
+        canvas.scratch-layer.cleared {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .actions-row {
+            margin-top: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            border: none;
+            border-radius: 8px;
+            padding: 11px 18px;
+            font-size: 13px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.6px;
+            cursor: pointer;
+            text-decoration: none;
+            transition: transform 0.15s ease, filter 0.15s ease;
+        }
+
+        .btn:hover {
+            transform: translateY(-1px);
+            filter: brightness(1.06);
+        }
+
+        .btn-gold {
+            background: linear-gradient(135deg, #FDE68A 0%, #D4AF37 55%, #B88918 100%);
+            color: #0B0F19;
+        }
+
+        .btn-ghost {
+            background: transparent;
+            color: #D1D5DB;
+            border: 1px solid #374151;
+        }
+
+        .result-card {
+            display: none;
+            margin-top: 18px;
+            padding: 18px 16px;
+            border-radius: 12px;
+            border: 2px solid var(--gold);
+            background: linear-gradient(180deg, rgba(31, 41, 55, 0.96) 0%, rgba(11, 15, 25, 0.98) 100%);
+            animation: popIn 0.35s ease forwards;
+        }
+
+        .result-card.show {
+            display: block;
+        }
+
+        .result-card.win {
+            border-color: #10B981;
+            box-shadow: 0 0 28px rgba(16, 185, 129, 0.25);
+        }
+
+        .result-card.arena {
+            border-color: #F59E0B;
+            box-shadow: 0 0 28px rgba(239, 68, 68, 0.25);
+        }
+
+        .result-icon {
+            font-size: 38px;
+            margin-bottom: 6px;
+        }
+
+        .result-title {
+            font-size: 20px;
+            font-weight: 900;
+            margin-bottom: 6px;
+            letter-spacing: 0.5px;
+        }
+
+        .result-card.win .result-title {
+            color: #34D399;
+        }
+
+        .result-card.arena .result-title {
+            color: #FBBF24;
+        }
+
+        .result-desc {
+            font-size: 14px;
+            color: #E2E8F0;
+            line-height: 1.5;
+            margin-bottom: 14px;
+        }
+
+        .footer {
+            padding: 18px 20px;
+            text-align: center;
+            background-color: #0B0F19;
+            border-top: 1px solid #1F2937;
+        }
+
+        .footer-quote {
+            font-size: 13px;
+            font-weight: 700;
+            color: var(--gold);
+            margin-bottom: 4px;
+        }
+
+        .footer-brand {
+            font-size: 12px;
+            color: #6B7280;
+        }
+
+        @keyframes popIn {
+            from {
+                opacity: 0;
+                transform: translateY(8px) scale(0.97);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header class="header">
+            <img src="https://storage.googleapis.com/msgsndr/hnSF4c6MPc7XBynqDyca/media/6883953db6ead22df0596cf9.png" alt="KeyCore" class="logo">
+            <p class="eyebrow">URNA OFICIAL DEL CAPITOLIO • PANEM KEYCORE</p>
+            <h1>🔥 LA COSECHA DE EBRASNOW 🔥</h1>
+        </header>
+
+        <main class="main">
+            <p class="instructions">
+                Desliza el dedo o el cursor sobre <strong>3 papeletas</strong> para rasparlas.
+                Si encuentras el <strong>Sinsajo 🦅</strong> o <strong>2 emblemas iguales</strong>, eres libre; de lo contrario, entras a la Arena.
+            </p>
+
+            <div class="hud">
+                <div class="attempts-badge">
+                    <span>Intentos restantes: <span id="attempts-count">3</span></span>
+                    <div class="dots" aria-hidden="true">
+                        <span class="dot" id="dot-1"></span>
+                        <span class="dot" id="dot-2"></span>
+                        <span class="dot" id="dot-3"></span>
+                    </div>
+                </div>
+                <span class="rule-hint">Tip: raspa o haz clic varias veces</span>
+            </div>
+
+            <div class="board-wrap">
+                <div class="grid" id="board"></div>
+            </div>
+
+            <div class="result-card" id="result-card" role="status" aria-live="polite">
+                <div class="result-icon" id="result-icon"></div>
+                <h2 class="result-title" id="result-title"></h2>
+                <p class="result-desc" id="result-desc"></p>
+                <button type="button" class="btn btn-gold" id="retry-btn">🔄 Volver a raspar</button>
+            </div>
+
+            <div class="actions-row">
+                <button type="button" class="btn btn-ghost" id="reset-top-btn">↺ Reiniciar tablero</button>
+                <a href="./index.html" class="btn btn-ghost">← Volver al aviso</a>
+            </div>
+        </main>
+
+        <footer class="footer">
+            <p class="footer-quote">“Que la suerte esté siempre de su lado... la van a necesitar.”</p>
+            <p class="footer-brand">El Capitolio • KeyCore</p>
+        </footer>
+    </div>
+
+    <script>
+        (function () {
+            const MAX_PICKS = 3;
+            const REVEAL_THRESHOLD = 0.42;
+
+            const SYMBOLS = [
+                { emoji: "🦅", label: "Sinsajo", isMockingjay: true },
+                { emoji: "🏹", label: "Distrito" },
+                { emoji: "🏹", label: "Distrito" },
+                { emoji: "🔥", label: "Arena" },
+                { emoji: "🔥", label: "Arena" },
+                { emoji: "🌹", label: "Capitolio" },
+                { emoji: "⚔️", label: "Combate" },
+                { emoji: "🛡️", label: "Escudo" },
+                { emoji: "🛡️", label: "Escudo" }
+            ];
+
+            const boardEl = document.getElementById("board");
+            const attemptsEl = document.getElementById("attempts-count");
+            const dots = [
+                document.getElementById("dot-1"),
+                document.getElementById("dot-2"),
+                document.getElementById("dot-3")
+            ];
+            const resultCard = document.getElementById("result-card");
+            const resultIcon = document.getElementById("result-icon");
+            const resultTitle = document.getElementById("result-title");
+            const resultDesc = document.getElementById("result-desc");
+            const retryBtn = document.getElementById("retry-btn");
+            const resetTopBtn = document.getElementById("reset-top-btn");
+
+            let pickedIndices = new Set();
+            let revealedIndices = new Set();
+            let deck = [];
+
+            function shuffle(list) {
+                const copy = list.slice();
+                for (let i = copy.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [copy[i], copy[j]] = [copy[j], copy[i]];
+                }
+                return copy;
+            }
+
+            function updateHud() {
+                const remaining = Math.max(0, MAX_PICKS - pickedIndices.size);
+                attemptsEl.textContent = String(remaining);
+                dots.forEach((dot, idx) => {
+                    dot.classList.toggle("used", idx < pickedIndices.size);
+                });
+
+                const allCells = boardEl.querySelectorAll(".cell");
+                allCells.forEach((cellEl, idx) => {
+                    const isPicked = pickedIndices.has(idx);
+                    cellEl.classList.toggle("active-pick", isPicked && !revealedIndices.has(idx));
+                    cellEl.classList.toggle("locked", pickedIndices.size >= MAX_PICKS && !isPicked);
+                });
+            }
+
+            function paintFoil(canvas, index) {
+                const ctx = canvas.getContext("2d", { willReadFrequently: true });
+                const size = 200;
+                canvas.width = size;
+                canvas.height = size;
+
+                const grad = ctx.createLinearGradient(0, 0, size, size);
+                grad.addColorStop(0, "#E5E7EB");
+                grad.addColorStop(0.35, "#D1D5DB");
+                grad.addColorStop(0.55, "#F3F4F6");
+                grad.addColorStop(1, "#9CA3AF");
+                ctx.fillStyle = grad;
+                ctx.fillRect(0, 0, size, size);
+
+                // Subtle diagonal foil sheen
+                ctx.strokeStyle = "rgba(255, 255, 255, 0.25)";
+                ctx.lineWidth = 8;
+                for (let x = -size; x < size * 2; x += 28) {
+                    ctx.beginPath();
+                    ctx.moveTo(x, 0);
+                    ctx.lineTo(x + size, size);
+                    ctx.stroke();
+                }
+
+                // Gold border accent & emblem mark
+                ctx.strokeStyle = "rgba(212, 175, 55, 0.55)";
+                ctx.lineWidth = 6;
+                ctx.strokeRect(8, 8, size - 16, size - 16);
+
+                ctx.fillStyle = "rgba(17, 24, 39, 0.45)";
+                ctx.font = "bold 44px Arial, sans-serif";
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                ctx.fillText("✦", size / 2, size / 2 - 10);
+
+                ctx.fillStyle = "rgba(17, 24, 39, 0.65)";
+                ctx.font = "bold 16px Arial, sans-serif";
+                ctx.fillText("RASPA #" + (index + 1), size / 2, size / 2 + 34);
+            }
+
+            function getScratchRatio(canvas) {
+                const ctx = canvas.getContext("2d", { willReadFrequently: true });
+                const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+                let transparent = 0;
+                let sampled = 0;
+                // Sample every 16th pixel for fast performance
+                for (let i = 3; i < data.length; i += 64) {
+                    sampled++;
+                    if (data[i] < 128) transparent++;
+                }
+                return sampled > 0 ? transparent / sampled : 0;
+            }
+
+            function evaluateOutcome() {
+                const chosen = Array.from(revealedIndices).map((i) => deck[i]);
+                const hasMockingjay = chosen.some((item) => item.isMockingjay);
+                const counts = {};
+                let hasPair = false;
+                for (const item of chosen) {
+                    counts[item.emoji] = (counts[item.emoji] || 0) + 1;
+                    if (counts[item.emoji] >= 2) hasPair = true;
+                }
+
+                const won = hasMockingjay || hasPair;
+                resultCard.className = "result-card show " + (won ? "win" : "arena");
+
+                if (won) {
+                    resultIcon.textContent = "🕊️";
+                    resultTitle.textContent = "¡ERES LIBRE DEL DISTRITO!";
+                    resultDesc.textContent = hasMockingjay
+                        ? "Has descubierto el Sinsajo Dorado (🦅). Tu nombre queda fuera de la urna del Capitolio en esta Cosecha."
+                        : "Has reunido dos emblemas idénticos. El Capitolio te concede la exención de esta Cosecha.";
+                } else {
+                    resultIcon.textContent = "🔥";
+                    resultTitle.textContent = "¡ENTRAS A LA ARENA!";
+                    resultDesc.textContent = "La suerte llamó tu nombre en la Cosecha de Ebrasnow. Prepárate para representar a tu distrito en Los Juegos de KeyCore.";
+                }
+            }
+
+            function revealCell(idx, cellEl, canvas) {
+                if (revealedIndices.has(idx)) return;
+                revealedIndices.add(idx);
+                canvas.classList.add("cleared");
+                cellEl.classList.add("revealed");
+                if (deck[idx].isMockingjay) {
+                    cellEl.classList.add("is-win");
+                }
+                updateHud();
+
+                if (revealedIndices.size === MAX_PICKS) {
+                    setTimeout(evaluateOutcome, 260);
+                }
+            }
+
+            function attachScratchEvents(idx, cellEl, canvas) {
+                const ctx = canvas.getContext("2d", { willReadFrequently: true });
+                let isDrawing = false;
+                let lastPos = null;
+
+                function getPos(evt) {
+                    const rect = canvas.getBoundingClientRect();
+                    return {
+                        x: ((evt.clientX - rect.left) / rect.width) * canvas.width,
+                        y: ((evt.clientY - rect.top) / rect.height) * canvas.height
+                    };
+                }
+
+                function scratchAt(pos) {
+                    ctx.save();
+                    ctx.globalCompositeOperation = "destination-out";
+                    ctx.beginPath();
+                    ctx.arc(pos.x, pos.y, 24, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    if (lastPos) {
+                        ctx.lineWidth = 44;
+                        ctx.lineCap = "round";
+                        ctx.beginPath();
+                        ctx.moveTo(lastPos.x, lastPos.y);
+                        ctx.lineTo(pos.x, pos.y);
+                        ctx.stroke();
+                    }
+                    ctx.restore();
+                    lastPos = pos;
+                }
+
+                function checkProgress() {
+                    if (getScratchRatio(canvas) >= REVEAL_THRESHOLD) {
+                        isDrawing = false;
+                        revealCell(idx, cellEl, canvas);
+                    }
+                }
+
+                canvas.addEventListener("pointerdown", (evt) => {
+                    if (revealedIndices.has(idx)) return;
+                    if (!pickedIndices.has(idx) && pickedIndices.size >= MAX_PICKS) return;
+
+                    if (!pickedIndices.has(idx)) {
+                        pickedIndices.add(idx);
+                        updateHud();
+                    }
+
+                    isDrawing = true;
+                    lastPos = null;
+                    canvas.setPointerCapture(evt.pointerId);
+                    scratchAt(getPos(evt));
+                    checkProgress();
+                });
+
+                canvas.addEventListener("pointermove", (evt) => {
+                    if (!isDrawing || revealedIndices.has(idx)) return;
+                    scratchAt(getPos(evt));
+                    checkProgress();
+                });
+
+                function endDraw() {
+                    isDrawing = false;
+                    lastPos = null;
+                }
+
+                canvas.addEventListener("pointerup", endDraw);
+                canvas.addEventListener("pointercancel", endDraw);
+            }
+
+            function initBoard() {
+                pickedIndices = new Set();
+                revealedIndices = new Set();
+                deck = shuffle(SYMBOLS);
+                resultCard.className = "result-card";
+                boardEl.innerHTML = "";
+
+                deck.forEach((item, idx) => {
+                    const cell = document.createElement("div");
+                    cell.className = "cell";
+
+                    const under = document.createElement("div");
+                    under.className = "cell-under";
+
+                    const emojiEl = document.createElement("span");
+                    emojiEl.className = "cell-emoji";
+                    emojiEl.textContent = item.emoji;
+
+                    const labelEl = document.createElement("span");
+                    labelEl.className = "cell-label";
+                    labelEl.textContent = item.label;
+
+                    under.appendChild(emojiEl);
+                    under.appendChild(labelEl);
+
+                    const canvas = document.createElement("canvas");
+                    canvas.className = "scratch-layer";
+                    canvas.setAttribute("aria-label", "Papeleta " + (idx + 1));
+                    paintFoil(canvas, idx);
+                    attachScratchEvents(idx, cell, canvas);
+
+                    cell.appendChild(under);
+                    cell.appendChild(canvas);
+                    boardEl.appendChild(cell);
+                });
+
+                updateHud();
+            }
+
+            retryBtn.addEventListener("click", initBoard);
+            resetTopBtn.addEventListener("click", initBoard);
+            initBoard();
+        })();
+    </script>
+</body>
+</html>
